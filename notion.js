@@ -8,6 +8,53 @@ async function notionRequest(method, path, body) {
   return res.json();
 }
 
+// Trae las tareas reales del board de un proyecto, filtradas por estado.
+// Devuelve una lista compacta [{name, status, priority, category}] pensada
+// para inyectar como contexto en los prompts de IA.
+async function getProjectTasks(projectName, statuses = ['Backlog', 'Committed']) {
+  let tasks = [];
+  let cursor = undefined;
+
+  const statusFilters = statuses.map(s => ({
+    property: 'Status',
+    status: { equals: s }
+  }));
+
+  do {
+    const payload = {
+      filter: {
+        and: [
+          { property: 'Project', multi_select: { contains: projectName } },
+          { or: statusFilters }
+        ]
+      },
+      page_size: 100,
+      ...(cursor ? { start_cursor: cursor } : {})
+    };
+
+    const data = await notionRequest(
+      'POST',
+      `/v1/databases/${CONFIG.NOTION_DATABASE_ID}/query`,
+      payload
+    );
+
+    const parsed = (data.results || []).map(page => {
+      const props = page.properties || {};
+      return {
+        name: props['Name']?.title?.[0]?.plain_text || '(sin título)',
+        status: props['Status']?.status?.name || '-',
+        priority: props['Priority']?.select?.name || null,
+        category: props['Category']?.select?.name || null
+      };
+    });
+
+    tasks = tasks.concat(parsed);
+    cursor = data.has_more ? data.next_cursor : undefined;
+  } while (cursor);
+
+  return tasks;
+}
+
 async function getBacklogTickets(selectedProjects) {
   let tickets = [];
   let cursor = undefined;

@@ -1,14 +1,69 @@
-async function groqRequest(system, prompt, maxTokens) {
-  const res = await fetch('http://localhost:3000/groq', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system, prompt, maxTokens })
-  });
-  if (!res.ok) throw new Error(`Groq error ${res.status}`);
-  const data = await res.json();
-  const text = data.choices?.[0]?.message?.content;
-  if (!text) throw new Error('Respuesta vacía de Groq');
-  return text;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function groqRequest(system, prompt, maxTokens, retries = 2) {
+  for (let intento = 0; ; intento++) {
+    const res = await fetch('http://localhost:3000/groq', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system, prompt, maxTokens })
+    });
+
+    // 429 = rate limit de Groq. Reintentamos con backoff antes de fallar.
+    if (res.status === 429 && intento < retries) {
+      await sleep(1500 * (intento + 1));
+      continue;
+    }
+    if (!res.ok) throw new Error(`Groq error ${res.status}`);
+
+    const data = await res.json();
+    const text = data.choices?.[0]?.message?.content;
+    if (!text) throw new Error('Respuesta vacía de Groq');
+    return text;
+  }
+}
+
+// Devuelve el bloque de contexto de la gema del proyecto activo (o '' si no hay).
+function gemaContext(state) {
+  const gemas = typeof GEMAS !== 'undefined' ? GEMAS : {};
+  const gema = state.gema && gemas[state.gema];
+  if (!gema) return '';
+  return `\n\nCONTEXTO DEL PROYECTO en el que trabaja la persona. Usalo para que TODAS las acciones sean específicas a este proyecto, su producto, su usuario y sus problemas reales. No propongas nada genérico ni de otro dominio: enganchá cada acción con este contexto.
+--- INICIO CONTEXTO ---
+${gema.brief}
+--- FIN CONTEXTO ---`;
+}
+
+// Cuántas tareas de Backlog inyectamos (Committed y Discussion/Hold van todas).
+// Cap para controlar el consumo de tokens de Groq (tier gratuito, tope diario).
+const MAX_BACKLOG_TASKS = 10;
+
+// Devuelve el bloque con las tareas reales del board del proyecto (o '' si no hay).
+function boardContext(state) {
+  const tasks = state.boardTasks;
+  if (!tasks || !tasks.length) return '';
+
+  // Prioridad: Committed (comprometido) completa → Backlog (top 10).
+  // No incluimos In progress: esas tareas ya tienen a alguien asignado.
+  const committed = tasks.filter(t => t.status === 'Committed');
+  const backlog = tasks.filter(t => t.status === 'Backlog');
+  const backlogTop = backlog.slice(0, MAX_BACKLOG_TASKS);
+
+  const seleccionadas = [...committed, ...backlogTop];
+
+  const lista = seleccionadas.map(t => {
+    const meta = [t.priority && `prio ${t.priority}`, t.category].filter(Boolean).join(', ');
+    return `- [${t.status}] ${t.name}${meta ? ` (${meta})` : ''}`;
+  }).join('\n');
+
+  const notaRecorte = backlog.length > backlogTop.length
+    ? `\n(De Backlog se muestran las primeras ${backlogTop.length} de ${backlog.length}; Committed va completa.)`
+    : '';
+
+  return `\n\nTAREAS REALES DEL BOARD del proyecto (estado actual del trabajo). ESTO MANDA: es lo que el equipo necesita priorizar. La gran mayoría de las acciones deben ANCLAR a una de estas tareas concretas (nombrala tal cual) para avanzarla, desbloquearla o dividirla en un primer paso hacible. Priorizá lo Comprometido (Committed) por sobre el Backlog. El CONTEXTO DEL PROYECTO (la gema) es SOLO APOYO: sirve para explicar por qué una tarea del board importa y cómo encararla mejor, NO para inventar trabajo nuevo fuera del board.
+Regla de los 3 caminos: al menos 2 deben anclar a tareas reales del board (distintas entre sí). Como MÁXIMO 1 puede proponer algo que no está en el board (un gap de la gema), y solo si es realmente prioritario y fuerte; si no lo es, que los 3 sean del board. Nunca dupliques una tarea que ya existe acá.
+--- INICIO TAREAS ---
+${lista}${notaRecorte}
+--- FIN TAREAS ---`;
 }
 
 const SYSTEM_CARDS = `Sos un asistente interno de destrabe para un equipo de diseño UX.
@@ -17,6 +72,9 @@ Respondé SOLO con JSON válido, sin texto extra ni markdown adicional.
 Tono: práctico, humano, un poco liviano. Español rioplatense.
 No des consejos genéricos. No pidas proyecto primero.
 Siempre generá acciones concretas y accionables.
+Si te dan CONTEXTO DEL PROYECTO, anclá cada acción a ese producto, usuario y problemas concretos; que se note que conocés el proyecto.
+El equipo tiene una app para generar usuarios sintéticos: https://synthetic.tuggsy.com/ . Si —y solo si— una acción se beneficiaría de entender mejor al usuario (discovery, research, definir o validar una persona), sugerí generar uno ahí e incluí el link tal cual en el primer paso. No lo fuerces en acciones que no lo necesitan.
+Si te dan TAREAS REALES DEL BOARD, ese board MANDA: es lo que hay que priorizar. Al menos 2 de los 3 caminos deben anclar a tareas reales del board (nombrándolas, distintas entre sí), para avanzarlas, desbloquearlas o dar un primer paso hacible. Como máximo 1 camino puede ser un gap de la gema, y solo si es realmente prioritario; si no, que los 3 sean del board. La gema es apoyo (por qué importa y cómo encarar), no fuente de trabajo nuevo. No inventes tareas que ya están en el board.
 
 IMPORTANTE: Todas las acciones deben ser propias del trabajo de UX cuando tenga sentido. Ejemplos de acciones UX válidas: mapear un flujo de usuario, revisar research existente, hacer un benchmark de competidores, armar un documento de discovery, escribir guía de entrevista, priorizar hallazgos, definir criterios de éxito para una feature, hacer un audit de usabilidad, explorar patrones de diseño, sistematizar feedback de usuarios, preparar una propuesta de diseño, armar mapa de empatía, generar prototipos rápidos en papel, etc. Si el contexto no da pistas de área específica, elegí la acción UX más útil para la situación.`;
 
@@ -37,8 +95,9 @@ async function generateCards(state) {
   };
 
   const tieneTexto = state.textoLibre && state.textoLibre.trim().length > 2;
+  const contextoProyecto = gemaContext(state) + boardContext(state);
 
-  const prompt = `${tieneTexto ? `La persona describió su situación con estas palabras exactas:
+  const prompt = `${contextoProyecto}${contextoProyecto ? '\n\n' : ''}${tieneTexto ? `La persona describió su situación con estas palabras exactas:
 "${state.textoLibre.trim()}"
 
 Esto es lo más importante. Las recomendaciones deben ser ESPECÍFICAS a lo que escribió arriba, no genéricas.
@@ -99,7 +158,8 @@ Español rioplatense. Sin consejos genéricos. Solo el artefacto, sin explicacio
 - Si es propuesta: problema / propuesta / por qué importa / próximo paso
 - Si son preguntas: preguntas cortas y precisas para destrabar, numeradas
 - Si es nota: estructurada, con secciones si tiene sentido, escaneable
-- Si es sorpresa: elegí el formato más útil para el caso`;
+- Si es sorpresa: elegí el formato más útil para el caso
+Si la acción trata de entender, definir o validar al usuario, mencioná que el equipo puede generar un usuario sintético en https://synthetic.tuggsy.com/ e incluí el link tal cual.`;
 
 async function generateOutput(card, outputType, state) {
   const OUTPUT_LABELS = {
@@ -108,7 +168,12 @@ async function generateOutput(card, outputType, state) {
     preguntas: 'Preguntas para destrabar', sorpresa: 'el formato más útil'
   };
 
-  const prompt = `La persona eligió esta acción:
+  // El output redacta un artefacto para un camino YA elegido: alcanza con la gema
+  // de apoyo. No inyectamos las tareas del board (el título ya trae la tarea) para
+  // mantener el request liviano y evitar el rate limit de Groq.
+  const contextoProyecto = gemaContext(state);
+
+  const prompt = `${contextoProyecto}${contextoProyecto ? '\n\n' : ''}La persona eligió esta acción:
 Título: ${card.titulo}
 Tipo: ${card.tipo}
 Por qué sirve: ${card.porque}
@@ -119,7 +184,7 @@ Situación base: ${state.situacion} → ${state.detalle}
 ${state.textoLibre ? `Contexto adicional: ${state.textoLibre}` : ''}
 
 Generá el output final como: ${OUTPUT_LABELS[outputType] || outputType}
-Tiene que ser copiable y listo para usar directamente.`;
+${contextoProyecto ? 'Aterrizá el output en el proyecto: usá su producto, usuario y problemas concretos. Nada genérico.\n' : ''}Tiene que ser copiable y listo para usar directamente.`;
 
   return groqRequest(SYSTEM_OUTPUT, prompt, 700);
 }
@@ -128,18 +193,29 @@ async function refineCard(card, instruction, state) {
   const INSTRUCCIONES = {
     chica:       `Generá una versión más pequeña y rápida de esta acción. Máximo 15 minutos, bajo esfuerzo.`,
     estrategica: `Generá una versión más estratégica y de mayor impacto de esta acción. Puede llevar más tiempo.`,
-    otra:        `Generá una acción completamente diferente del mismo tipo (${card.tipo}) para el mismo contexto. No repitas el título ni el primer paso anterior.`
+    otra:        `Generá una acción completamente diferente del mismo tipo (${card.tipo}) para el mismo contexto. Si hay tareas del board, anclá a una tarea DISTINTA de las ya usadas. No repitas el título ni el primer paso anterior.`
   };
 
   const tieneTexto = state.textoLibre && state.textoLibre.trim().length > 2;
+  const contextoProyecto = gemaContext(state) + boardContext(state);
 
-  const prompt = `${tieneTexto ? `Situación descrita por la persona: "${state.textoLibre.trim()}"` : `Situación: ${state.situacion} → ${state.detalle}`}
+  // Otros caminos ya visibles: la nueva acción NO debe repetir ninguno.
+  const otrosCaminos = (state.aiResult?.cards || [])
+    .filter(c => c && c !== card)
+    .map(c => `- ${c.titulo}`)
+    .join('\n');
+  const bloqueEvitar = otrosCaminos
+    ? `\n\nEstos caminos YA están en pantalla; NO propongas ninguno igual ni parecido (ni mismo título, ni misma tarea del board, ni mismo primer paso):\n${otrosCaminos}`
+    : '';
+
+  const prompt = `${contextoProyecto}${contextoProyecto ? '\n\n' : ''}${tieneTexto ? `Situación descrita por la persona: "${state.textoLibre.trim()}"` : `Situación: ${state.situacion} → ${state.detalle}`}
 
 Acción actual a modificar:
 - Título: ${card.titulo}
 - Tipo: ${card.tipo}
 - Por qué: ${card.porque}
 - Primer paso: ${card.primerPaso}
+${bloqueEvitar}
 
 Instrucción: ${INSTRUCCIONES[instruction]}
 

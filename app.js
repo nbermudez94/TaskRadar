@@ -55,6 +55,8 @@ let state = freshState();
 function freshState() {
   return {
     step: 1,
+    gema: null,
+    boardTasks: null,
     situacion: null,
     textoLibre: '',
     detalle: null,
@@ -174,11 +176,23 @@ function render() {
 
 // ─── Paso 1: ¿Qué te está pasando? ──────────────────────
 function renderStep1() {
+  const gemas = typeof GEMAS !== 'undefined' ? GEMAS : {};
+  const gemaOptions = Object.values(gemas);
+
   $main.innerHTML = `
     <div class="step-header">
       <div class="step-title">¿Qué te está pasando realmente?</div>
       <div class="step-subtitle">Te ayudo a encontrar algo útil para hacer ahora.</div>
     </div>
+    ${gemaOptions.length ? `
+    <div class="proyecto-selector">
+      <label class="proyecto-label" for="gemaSelect">¿En qué proyecto estás trabajando?</label>
+      <select id="gemaSelect" class="proyecto-select">
+        <option value="">Sin proyecto (genérico)</option>
+        ${gemaOptions.map(g => `<option value="${esc(g.id)}" ${state.gema === g.id ? 'selected' : ''}>${esc(g.nombre)}</option>`).join('')}
+      </select>
+      <span class="proyecto-hint">Si elegís uno, las propuestas se orientan a ese proyecto.</span>
+    </div>` : ''}
     <div class="option-list">
       ${SITUACIONES.map(s => `
         <div class="option-card ${state.situacion === s.id ? 'selected' : ''}" data-id="${s.id}">
@@ -206,6 +220,16 @@ function renderStep1() {
       renderStep1();
     });
   });
+
+  const $gemaSelect = document.getElementById('gemaSelect');
+  if ($gemaSelect) {
+    $gemaSelect.addEventListener('change', e => {
+      state.gema = e.target.value || null;
+      // El contexto de proyecto cambió: invalidamos lo generado río abajo.
+      state.boardTasks = null;
+      state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
+    });
+  }
 
   document.getElementById('textoLibre').addEventListener('input', e => {
     state.textoLibre = e.target.value;
@@ -468,6 +492,18 @@ function renderStep5() {
 
 // ─── Loaders IA ──────────────────────────────────────────
 async function loadCards() {
+  // Si hay proyecto con board, traemos sus tareas reales antes de generar.
+  // Si Notion falla, seguimos solo con la gema (fallback silencioso).
+  const gemas = typeof GEMAS !== 'undefined' ? GEMAS : {};
+  const gema = state.gema && gemas[state.gema];
+  if (gema && gema.boardProject && !state.boardTasks) {
+    try {
+      state.boardTasks = await getProjectTasks(gema.boardProject, ['Committed', 'Backlog']);
+    } catch (e) {
+      state.boardTasks = null;
+    }
+  }
+
   try {
     state.aiResult = await generateCards(state);
   } catch (e) {
