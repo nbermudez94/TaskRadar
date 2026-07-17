@@ -1,5 +1,5 @@
 async function notionRequest(method, path, body) {
-  const res = await fetch('http://localhost:3000/notion', {
+  const res = await fetch('/notion', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ method, path, body })

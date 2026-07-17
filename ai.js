@@ -2,7 +2,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function groqRequest(system, prompt, maxTokens, retries = 2) {
   for (let intento = 0; ; intento++) {
-    const res = await fetch('http://localhost:3000/groq', {
+    const res = await fetch('/groq', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ system, prompt, maxTokens })
