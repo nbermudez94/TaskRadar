@@ -737,18 +737,23 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   font-weight: 500;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   color: var(--text);
-  animation: fadeIn 0.15s ease;
 }
 
-.option-card::after {
-  content: '→';
-  color: var(--text-dim);
-  font-size: 14px;
-  flex-shrink: 0;
-  margin-left: 12px;
-  transition: color var(--transition), transform var(--transition);
+/* Radio button dibujado con ::before: anillo vacío que se rellena al seleccionar */
+.option-card::before {
+  content: '';
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  padding: 3px;
+  background-color: transparent;
+  background-clip: content-box;
+  transition: border-color var(--transition), background-color var(--transition);
 }
 
 .option-card:hover {
@@ -756,7 +761,7 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   background: var(--accent-soft);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.option-card:hover::after { color: var(--accent); transform: translateX(4px); }
+.option-card:hover::before { border-color: var(--accent); }
 
 .option-card.selected {
   border-color: var(--accent);
@@ -764,7 +769,10 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   color: var(--accent-hover);
 }
 
-.option-card.selected::after { color: var(--accent); transform: translateX(3px); }
+.option-card.selected::before {
+  border-color: var(--accent);
+  background-color: var(--accent);
+}
 
 /* Breadcrumb */
 .breadcrumb {
