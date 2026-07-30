@@ -19,16 +19,6 @@ const SECONDARY = {
   trabado:       { pregunta: '¿Qué frase se parece más a lo que te pasa?', opciones: ['No sé por dónde empezar', 'No sé qué importa', 'Estoy esperando algo', 'Tengo muchas cosas mezcladas', 'Tengo una idea pero no sé qué hacer con ella', 'No tengo energía', 'Ninguna, sorprendeme'] }
 };
 
-const OUTPUT_TYPES = [
-  { id: 'nota',      label: 'Una nota' },
-  { id: 'mensaje',   label: 'Un mensaje de Slack' },
-  { id: 'checklist', label: 'Una checklist' },
-  { id: 'tarea',     label: 'Una tarea' },
-  { id: 'propuesta', label: 'Una propuesta' },
-  { id: 'preguntas', label: 'Preguntas para destrabar' },
-  { id: 'sorpresa',  label: 'No sé, elegí vos' }
-];
-
 const BADGE_CLASS = {
   'Acción rápida':      'rapida',
   'Útil para el equipo':'equipo',
@@ -44,9 +34,8 @@ const MICRO_ICON = {
 const STEPS = [
   { n: 1, title: '¿Qué te pasa?',  hint: 'Tu situación' },
   { n: 2, title: 'El detalle',     hint: 'Acotamos un poco' },
-  { n: 3, title: 'Qué producir',   hint: 'El formato final' },
-  { n: 4, title: 'Los caminos',    hint: '3 propuestas' },
-  { n: 5, title: 'Tu acción',      hint: 'Listo para usar' }
+  { n: 3, title: 'Los caminos',    hint: '3 propuestas' },
+  { n: 4, title: 'Tu acción',      hint: 'Listo para usar' }
 ];
 
 // ─── Estado ─────────────────────────────────────────────
@@ -60,7 +49,9 @@ function freshState() {
     situacion: null,
     textoLibre: '',
     detalle: null,
-    outputType: null,
+    // La IA elige el mejor formato para cada caso; el usuario puede cambiarlo
+    // después desde los chips de "Ajustar" en la pantalla final.
+    outputType: 'sorpresa',
     aiResult: null,
     cardSeleccionada: null,
     outputFinal: null,
@@ -97,9 +88,8 @@ function stepValue(n) {
   switch (n) {
     case 1: { const s = SITUACIONES.find(x => x.id === state.situacion); return s ? s.label : ''; }
     case 2: return state.detalle || '';
-    case 3: { const o = OUTPUT_TYPES.find(x => x.id === state.outputType); return o ? o.label : ''; }
-    case 4: return state.aiResult ? '3 caminos listos' : '';
-    case 5: return state.cardSeleccionada ? state.cardSeleccionada.titulo : '';
+    case 3: return state.aiResult ? '3 caminos listos' : '';
+    case 4: return state.cardSeleccionada ? state.cardSeleccionada.titulo : '';
     default: return '';
   }
 }
@@ -110,8 +100,7 @@ function stepReachable(n) {
     case 1: return true;
     case 2: return !!state.situacion;
     case 3: return !!state.detalle;
-    case 4: return !!state.outputType;
-    case 5: return !!state.cardSeleccionada;
+    case 4: return !!state.cardSeleccionada;
     default: return false;
   }
 }
@@ -120,8 +109,8 @@ async function goToStep(n) {
   if (n === state.step || !stepReachable(n)) return;
   state.step = n;
   render();
-  if (n === 4 && !state.aiResult) await loadCards();
-  if (n === 5 && !state.outputFinal) await loadOutput();
+  if (n === 3 && !state.aiResult) await loadCards();
+  if (n === 4 && !state.outputFinal) await loadOutput();
 }
 
 function renderSidebar() {
@@ -168,9 +157,8 @@ function render() {
   switch (state.step) {
     case 1: renderStep1(); break;
     case 2: renderStep2(); break;
-    case 3: renderStep3(); break;
-    case 4: renderStep4(); break;
-    case 5: renderStep5(); break;
+    case 3: renderStep3(); break; // Los caminos
+    case 4: renderStep4(); break; // Tu acción
   }
 }
 
@@ -214,7 +202,7 @@ function renderStep1() {
     el.addEventListener('click', () => {
       if (state.situacion !== el.dataset.id) {
         state.situacion = el.dataset.id;
-        state.detalle = null; state.outputType = null;
+        state.detalle = null;
         state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
       }
       renderStep1();
@@ -263,60 +251,23 @@ function renderStep2() {
   $footer.innerHTML = `
     <div class="footer-inner">
       <button class="btn btn-ghost" id="btnBack">← Atrás</button>
-      <button class="btn btn-primary" id="btnNext" ${!state.detalle ? 'disabled' : ''}>Continuar →</button>
     </div>`;
 
   $main.querySelectorAll('.option-card').forEach(el => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', async () => {
       state.detalle = el.dataset.val;
-      state.outputType = null; state.aiResult = null;
-      state.cardSeleccionada = null; state.outputFinal = null;
-      renderStep2();
+      state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
+      state.step = 3;
+      render();
+      await loadCards();
     });
   });
 
   document.getElementById('btnBack').addEventListener('click', () => { state.step = 1; render(); });
-  document.getElementById('btnNext').addEventListener('click', () => { if (state.detalle) { state.step = 3; render(); } });
 }
 
-// ─── Paso 3: ¿Qué querés producir? ──────────────────────
+// ─── Paso 3: Cards de IA ─────────────────────────────────
 function renderStep3() {
-  $main.innerHTML = `
-    <div class="step-header">
-      <div class="step-title">¿Qué querés producir al final?</div>
-    </div>
-    <div class="option-list">
-      ${OUTPUT_TYPES.map(o => `
-        <div class="option-card ${state.outputType === o.id ? 'selected' : ''}" data-id="${o.id}">
-          ${esc(o.label)}
-        </div>`).join('')}
-    </div>`;
-
-  $footer.innerHTML = `
-    <div class="footer-inner">
-      <button class="btn btn-ghost" id="btnBack">← Atrás</button>
-      <button class="btn btn-primary" id="btnNext" ${!state.outputType ? 'disabled' : ''}>Ver caminos →</button>
-    </div>`;
-
-  $main.querySelectorAll('.option-card').forEach(el => {
-    el.addEventListener('click', () => {
-      state.outputType = el.dataset.id;
-      state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
-      renderStep3();
-    });
-  });
-
-  document.getElementById('btnBack').addEventListener('click', () => { state.step = 2; render(); });
-  document.getElementById('btnNext').addEventListener('click', async () => {
-    if (!state.outputType) return;
-    state.step = 4;
-    render();
-    await loadCards();
-  });
-}
-
-// ─── Paso 4: Cards de IA ─────────────────────────────────
-function renderStep4() {
   if (!state.aiResult) {
     $main.innerHTML = `
       <div class="loading-state">
@@ -325,7 +276,7 @@ function renderStep4() {
         <div class="loading-subtitle">Un segundo mientras armo los caminos.</div>
       </div>`;
     $footer.innerHTML = `<div class="footer-inner"><button class="btn btn-ghost" id="btnBack">← Atrás</button></div>`;
-    document.getElementById('btnBack').addEventListener('click', () => { state.step = 3; render(); });
+    document.getElementById('btnBack').addEventListener('click', () => { state.step = 2; render(); });
     return;
   }
 
@@ -384,13 +335,13 @@ function renderStep4() {
 
   $footer.innerHTML = `<div class="footer-inner"><button class="btn btn-ghost" id="btnBack">← Atrás</button></div>`;
 
-  document.getElementById('btnBack').addEventListener('click', () => { state.step = 3; render(); });
+  document.getElementById('btnBack').addEventListener('click', () => { state.step = 2; render(); });
 
   $main.querySelectorAll('.btn-elegir-camino').forEach(btn => {
     btn.addEventListener('click', async () => {
       state.cardSeleccionada = cards[parseInt(btn.dataset.index)];
       state.outputFinal = null;
-      state.step = 5;
+      state.step = 4;
       render();
       await loadOutput();
     });
@@ -409,13 +360,13 @@ function renderStep4() {
         // keep original on error
       }
       state.loadingCards.delete(i);
-      renderStep4();
+      renderStep3();
     });
   });
 }
 
-// ─── Paso 5: Output final ────────────────────────────────
-function renderStep5() {
+// ─── Paso 4: Output final ────────────────────────────────
+function renderStep4() {
   const card = state.cardSeleccionada;
   const badge = BADGE_CLASS[card?.tipo] || 'rapida';
 
@@ -454,7 +405,7 @@ function renderStep5() {
       <button class="btn btn-ghost" id="btnReset">Empezar de nuevo</button>
     </div>`;
 
-  document.getElementById('btnVolver').addEventListener('click', () => { state.step = 4; render(); });
+  document.getElementById('btnVolver').addEventListener('click', () => { state.step = 3; render(); });
   document.getElementById('btnReset').addEventListener('click', () => { state = freshState(); render(); });
 
   if (state.outputFinal) {
@@ -472,19 +423,19 @@ function renderStep5() {
         const instruction = btn.dataset.refine;
         const prev = state.outputFinal;
         state.outputFinal = null;
-        renderStep5();
+        renderStep4();
         try {
           state.outputFinal = await refineOutput(prev, instruction);
         } catch {
           state.outputFinal = prev;
         }
-        renderStep5();
+        renderStep4();
       });
     });
 
     document.getElementById('btnRegenerar')?.addEventListener('click', async () => {
       state.outputFinal = null;
-      renderStep5();
+      renderStep4();
       await loadOutput();
     });
   }
@@ -526,7 +477,7 @@ async function loadOutput() {
   } catch {
     state.outputFinal = 'No pudimos generar el output. Verificá tu conexión e intentá de nuevo.';
   }
-  renderStep5();
+  renderStep4();
 }
 
 // ─── Init ────────────────────────────────────────────────
