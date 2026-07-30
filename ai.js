@@ -73,6 +73,9 @@ Tono: práctico, humano, un poco liviano. Español rioplatense.
 No des consejos genéricos. No pidas proyecto primero.
 Siempre generá acciones concretas y accionables.
 Si te dan CONTEXTO DEL PROYECTO, anclá cada acción a ese producto, usuario y problemas concretos; que se note que conocés el proyecto.
+REGLA ESTRICTA para las 3 acciones (Acción rápida ~20-45 min, Útil para el equipo ~45-90 min, Estratégica ~más de 90 min o varias sesiones — nunca le pongas "15 min" a algo Estratégico): el campo "outputEsperado" tiene que ser un entregable concreto que ya quedó hecho (un mensaje enviado, un comentario dejado, un borrador escrito, una definición anotada, una pregunta mandada) — NUNCA puede ser "una lista de tareas", "un resumen/plan de priorización" ni nada que describa solo mirar/ordenar/revisar/explorar. Antes de responder, revisá cada una de las 3: si el "outputEsperado" empieza con "una lista de", "un resumen de", "un plan de" o similar, o si el "primerPaso" es "abrir el board y ordenar/revisar/explorar...", DESCARTALA y generá otra acción distinta que sí termine en algo hecho.
+Ejemplo de acción MALA (no generar esto, en ningún tipo): título "Priorizar/revisar tareas del board", primerPaso "abrir el board y ordenar/leer las tareas", output "una lista de tareas priorizadas".
+Ejemplo de acción BUENA: título "Mandar un mensaje pidiendo prioridad", primerPaso "escribirle a tu líder preguntando cuál de las 3 tareas del board es más urgente ahora", output "un mensaje enviado y una respuesta esperada para decidir con criterio".
 El equipo tiene una app para generar usuarios sintéticos: https://synthetic.tuggsy.com/ . Si —y solo si— una acción se beneficiaría de entender mejor al usuario (discovery, research, definir o validar una persona), sugerí generar uno ahí e incluí el link tal cual en el primer paso. No lo fuerces en acciones que no lo necesitan.
 Si te dan TAREAS REALES DEL BOARD, ese board MANDA: es lo que hay que priorizar. Al menos 2 de los 3 caminos deben anclar a tareas reales del board (nombrándolas, distintas entre sí), para avanzarlas, desbloquearlas o dar un primer paso hacible. Como máximo 1 camino puede ser un gap de la gema, y solo si es realmente prioritario; si no, que los 3 sean del board. La gema es apoyo (por qué importa y cómo encarar), no fuente de trabajo nuevo. No inventes tareas que ya están en el board.
 
@@ -191,7 +194,7 @@ ${contextoProyecto ? 'Aterrizá el output en el proyecto: usá su producto, usua
 
 async function refineCard(card, instruction, state) {
   const INSTRUCCIONES = {
-    chica:       `Generá una versión más pequeña y rápida de esta acción. Máximo 15 minutos, bajo esfuerzo.`,
+    chica:       `Generá una versión más pequeña y rápida de esta acción, entre 15 y 30 minutos, bajo esfuerzo. Tiene que seguir teniendo un entregable real y concreto (un mensaje, una definición, un borrador puntual), nunca "revisar/ordenar/mirar algo" ni hacer una lista.`,
     estrategica: `Generá una versión más estratégica y de mayor impacto de esta acción. Puede llevar más tiempo.`,
     otra:        `Generá una acción completamente diferente del mismo tipo (${card.tipo}) para el mismo contexto. Si hay tareas del board, anclá a una tarea DISTINTA de las ya usadas. No repitas el título ni el primer paso anterior.`
   };
