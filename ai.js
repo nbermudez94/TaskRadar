@@ -207,7 +207,7 @@ ${contextoProyecto ? 'Aterrizá el output en el proyecto: usá su producto, usua
   return groqRequest(SYSTEM_OUTPUT, prompt, 700);
 }
 
-async function refineCard(card, instruction, state) {
+async function refineCard(card, instruction, state, contextoLibre) {
   const INSTRUCCIONES = {
     chica:       `Generá una versión más chica de esta acción, tamaño S (60-90 minutos) — no hay nada más chico que eso, nunca bajes de ahí. Tiene que seguir teniendo un entregable real y concreto (un mensaje, una definición, un borrador puntual), nunca "revisar/ordenar/mirar algo" ni hacer una lista.`,
     estrategica: `Generá una versión más estratégica y de mayor impacto de esta acción. Puede subir de tamaño (L o incluso XL). Si queda XL, convertila en épica: completá "miniTareas" con 3 a 5 mini-tareas concretas y secuenciales.`,
@@ -226,6 +226,13 @@ async function refineCard(card, instruction, state) {
     ? `\n\nEstos caminos YA están en pantalla; NO propongas ninguno igual ni parecido (ni mismo título, ni misma tarea del board, ni mismo primer paso):\n${otrosCaminos}`
     : '';
 
+  // Contexto libre que el usuario escribió en el modal de "Otra" (tercer click).
+  // Se interpreta igual que el texto libre del paso 1: es lo más importante.
+  const tieneContextoLibre = contextoLibre && contextoLibre.trim().length > 2;
+  const bloqueContextoLibre = tieneContextoLibre
+    ? `\n\nLa persona escribió esto sobre qué le gustaría en este nuevo camino:\n"${contextoLibre.trim()}"\n\nEsto es lo más importante. Usá estas palabras exactas para generar una acción específica a lo que pidió, no genérica.`
+    : '';
+
   const prompt = `${contextoProyecto}${contextoProyecto ? '\n\n' : ''}${tieneTexto ? `Situación descrita por la persona: "${state.textoLibre.trim()}"` : `Situación: ${state.situacion} → ${state.detalle}`}
 
 Acción actual a modificar:
@@ -233,7 +240,7 @@ Acción actual a modificar:
 - Tipo: ${card.tipo}
 - Por qué: ${card.porque}
 - Primer paso: ${card.primerPaso}
-${bloqueEvitar}
+${bloqueEvitar}${bloqueContextoLibre}
 
 Instrucción: ${INSTRUCCIONES[instruction]}
 

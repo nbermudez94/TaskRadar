@@ -63,14 +63,21 @@ function freshState() {
     aiResult: null,
     cardSeleccionada: null,
     outputFinal: null,
-    loadingCards: new Set()
+    loadingCards: new Set(),
+    // Cuántas veces se tocó "Otra" por posición de card (0, 1, 2). Al llegar a
+    // 3 se abre el modal de contexto libre en vez de regenerar directo, y se
+    // resetea para volver a empezar el ciclo (2 directas + 1 con modal).
+    otraCount: {},
+    // { index } cuando el modal de "Otra" está abierto; null si está cerrado.
+    otraModal: null
   };
 }
 
 // ─── DOM refs ────────────────────────────────────────────
-const $main    = document.getElementById('main');
-const $footer  = document.getElementById('footer');
-const $sidebar = document.getElementById('sidebar');
+const $main      = document.getElementById('main');
+const $footer    = document.getElementById('footer');
+const $sidebar   = document.getElementById('sidebar');
+const $modalRoot = document.getElementById('modalRoot');
 
 // ─── Helpers ─────────────────────────────────────────────
 function esc(str) {
@@ -168,6 +175,55 @@ function render() {
     case 3: renderStep3(); break; // Los caminos
     case 4: renderStep4(); break; // Tu acción
   }
+  renderOtraModal();
+}
+
+// ─── Modal de contexto libre para "Otra" ─────────────────
+function renderOtraModal() {
+  if (!state.otraModal) { $modalRoot.innerHTML = ''; return; }
+
+  $modalRoot.innerHTML = `
+    <div class="modal-overlay" id="otraModalOverlay">
+      <div class="modal-box">
+        <div class="modal-title">Contame qué buscás</div>
+        <div class="modal-subtitle">Ya generamos un par de variantes. Decime en una frase qué te gustaría que tenga este camino y genero uno a partir de eso.</div>
+        <textarea id="otraModalInput" placeholder="Ej: algo que involucre hablar con usuarios reales" rows="3"></textarea>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="otraModalCancelar">Cancelar</button>
+          <button class="btn btn-primary" id="otraModalGenerar">Generar camino</button>
+        </div>
+      </div>
+    </div>`;
+
+  const $overlay   = document.getElementById('otraModalOverlay');
+  const $input     = document.getElementById('otraModalInput');
+  const $cancelar  = document.getElementById('otraModalCancelar');
+  const $generar   = document.getElementById('otraModalGenerar');
+
+  $input.focus();
+
+  const cerrar = () => { state.otraModal = null; renderOtraModal(); };
+
+  $overlay.addEventListener('click', e => { if (e.target === $overlay) cerrar(); });
+  $cancelar.addEventListener('click', cerrar);
+
+  $generar.addEventListener('click', async () => {
+    const { index } = state.otraModal;
+    const texto = $input.value.trim();
+    state.otraModal = null;
+    state.loadingCards.add(index);
+    renderStep3();
+    renderOtraModal();
+    try {
+      const cards = state.aiResult.cards;
+      const newCard = await refineCard(cards[index], 'otra', state, texto);
+      state.aiResult.cards[index] = newCard;
+    } catch {
+      // se mantiene la card original si falla
+    }
+    state.loadingCards.delete(index);
+    renderStep3();
+  });
 }
 
 // ─── Paso 1: ¿Qué te está pasando? ──────────────────────
@@ -331,10 +387,10 @@ function renderStep3() {
           <span class="card-entregable-label">Entregable:</span> ${esc(card.outputEsperado)}
         </div>
         <div class="card-micro-actions">
-          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="chica">
+          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="chica" ${tamano === 'S' ? 'disabled title="Ya es lo más chico posible"' : ''}>
             <span class="micro-icon">${MICRO_ICON.chica}</span> Más chica
           </button>
-          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="estrategica">
+          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="estrategica" ${esEpica ? 'disabled title="Ya es una épica (XL)"' : ''}>
             <span class="micro-icon">${MICRO_ICON.estrategica}</span> Estratégica
           </button>
           <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="otra">
@@ -372,6 +428,17 @@ function renderStep3() {
     btn.addEventListener('click', async () => {
       const i = parseInt(btn.dataset.index);
       const tipo = btn.dataset.tipo;
+
+      if (tipo === 'otra') {
+        state.otraCount[i] = (state.otraCount[i] || 0) + 1;
+        if (state.otraCount[i] >= 3) {
+          state.otraCount[i] = 0; // se resetea: los próximos 2 clicks vuelven a ser directos
+          state.otraModal = { index: i };
+          renderOtraModal();
+          return;
+        }
+      }
+
       state.loadingCards.add(i);
       document.getElementById('cardsGrid').innerHTML = cards.map((c, idx) => buildCardHtml(c, idx)).join('');
       try {
@@ -464,6 +531,10 @@ function renderStep4() {
 
 // ─── Loaders IA ──────────────────────────────────────────
 async function loadCards() {
+  // Set nuevo de 3 caminos: reiniciamos el ciclo de clicks de "Otra".
+  state.otraCount = {};
+  state.otraModal = null;
+
   // Si hay proyecto con board, traemos sus tareas reales antes de generar.
   // Si Notion falla, seguimos solo con la gema (fallback silencioso).
   const gemas = typeof GEMAS !== 'undefined' ? GEMAS : {};
