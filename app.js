@@ -2,20 +2,36 @@
 const SITUACIONES = [
   { id: 'sin_asignar',   label: 'No tengo nada asignado' },
   { id: 'no_se_cual',    label: 'Tengo cosas, pero no sé cuál agarrar' },
-  { id: 'esperando',     label: 'Estoy esperando a alguien' },
   { id: 'idea_suelta',   label: 'Tengo una idea suelta' },
   { id: 'aportar_valor', label: 'Quiero aportar valor, pero no sé desde dónde' },
   { id: 'poca_energia',  label: 'Estoy con poca energía' },
   { id: 'trabado',       label: 'No sé, estoy trabado' }
 ];
 
+// Cada opción puede ser un string simple, o { label, desc } cuando conviene
+// aclarar a qué se refiere. "tieneTexto: true" agrega un textarea (ligado a
+// state.textoLibre) además de las opciones, y mantiene el botón "Continuar"
+// en vez de auto-avanzar (porque hay un campo de texto en la misma pantalla).
 const SECONDARY = {
-  sin_asignar:   { pregunta: '¿Qué tipo de cosa te serviría hacer?', opciones: ['Algo rápido', 'Algo útil para el equipo', 'Algo para mejorar calidad', 'Algo exploratorio', 'Algo estratégico', 'Sorprendeme'] },
+  sin_asignar:   { pregunta: '¿Qué tipo de cosa te serviría hacer?', opciones: ['Algo útil para el equipo', 'Algo para mejorar calidad', 'Algo exploratorio', 'Algo estratégico', 'Sorprendeme'] },
   no_se_cual:    { pregunta: '¿Qué te cuesta decidir?', opciones: ['No sé qué tiene más impacto', 'No sé qué es más urgente', 'No sé qué depende de otros', 'Todo parece medio chico', 'Todo parece demasiado grande', 'No tengo criterio claro'] },
-  esperando:     { pregunta: '¿Qué estás esperando?', opciones: ['Una decisión', 'Feedback', 'Información', 'Validación técnica', 'Respuesta del cliente/equipo', 'No estoy seguro'] },
-  idea_suelta:   { pregunta: '¿Qué forma tiene esa idea?', opciones: ['Es un problema que vi', 'Es una mejora posible', 'Es una duda', 'Es algo que se repite', 'Es una oportunidad', 'No sé cómo clasificarla'] },
-  aportar_valor: { pregunta: '¿Qué tipo de valor querés generar?', opciones: ['Claridad', 'Evidencia', 'Calidad', 'Velocidad', 'Alineación', 'Aprendizaje'] },
-  poca_energia:  { pregunta: '¿Qué nivel de esfuerzo te da?', opciones: ['15 minutos', '30 minutos', 'Algo mecánico', 'Algo liviano pero útil', 'Algo sin mucha decisión', 'Solo ordenar algo'] },
+  idea_suelta:   {
+    pregunta: '¿Qué forma tiene esa idea?',
+    opciones: ['Es un problema que vi', 'Es una mejora posible', 'Es una duda', 'Es algo que se repite', 'Es una oportunidad', 'No sé cómo clasificarla'],
+    tieneTexto: true
+  },
+  aportar_valor: {
+    pregunta: '¿Qué tipo de valor querés generar?',
+    opciones: [
+      { label: 'Claridad',    desc: 'Ayudás a que algo confuso se entienda mejor' },
+      { label: 'Evidencia',   desc: 'Sumás datos o pruebas que respaldan una decisión' },
+      { label: 'Calidad',     desc: 'Mejorás qué tan bien está hecho algo' },
+      { label: 'Velocidad',   desc: 'Ayudás a que algo se resuelva o entregue más rápido' },
+      { label: 'Alineación',  desc: 'Ayudás a que el equipo esté de acuerdo en algo' },
+      { label: 'Aprendizaje', desc: 'Generás conocimiento nuevo para el equipo' }
+    ]
+  },
+  poca_energia:  { pregunta: '¿Qué nivel de esfuerzo te da?', opciones: ['Tamaño S (60-90 min)', 'Tamaño M (medio día)', 'Algo mecánico', 'Algo liviano pero útil', 'Algo sin mucha decisión', 'Solo ordenar algo'] },
   trabado:       { pregunta: '¿Qué frase se parece más a lo que te pasa?', opciones: ['No sé por dónde empezar', 'No sé qué importa', 'Estoy esperando algo', 'Tengo muchas cosas mezcladas', 'Tengo una idea pero no sé qué hacer con ella', 'No tengo energía', 'Ninguna, sorprendeme'] }
 };
 
@@ -301,18 +317,38 @@ function renderStep2() {
   const q = SECONDARY[state.situacion];
   if (!q) { state.step = 1; render(); return; }
 
+  const getLabel = op => typeof op === 'string' ? op : op.label;
+  const getDesc  = op => typeof op === 'string' ? null : op.desc;
+
   $main.innerHTML = `
     <div class="step-header">
       <div class="step-title">${esc(q.pregunta)}</div>
     </div>
     <div class="option-list">
-      ${q.opciones.map(op => `
-        <div class="option-card ${state.detalle === op ? 'selected' : ''}" data-val="${esc(op)}">
-          ${esc(op)}
-        </div>`).join('')}
-    </div>`;
+      ${q.opciones.map(op => {
+        const label = getLabel(op);
+        const desc = getDesc(op);
+        return `
+        <div class="option-card ${desc ? 'has-desc' : ''} ${state.detalle === label ? 'selected' : ''}" data-val="${esc(label)}">
+          <div class="option-card-text">
+            <span>${esc(label)}</span>
+            ${desc ? `<span class="option-card-desc">${esc(desc)}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${q.tieneTexto ? `
+    <div style="margin-top:20px">
+      <textarea id="textoIdea" placeholder="Contame la idea con tus palabras, si querés." rows="3">${esc(state.textoLibre)}</textarea>
+    </div>` : ''}`;
 
-  $footer.innerHTML = `
+  const puedeAvanzar = () => !!state.detalle || state.textoLibre.trim().length > 2;
+
+  $footer.innerHTML = q.tieneTexto ? `
+    <div class="footer-inner">
+      <button class="btn btn-ghost" id="btnBack">← Atrás</button>
+      <button class="btn btn-primary" id="btnNext" ${!puedeAvanzar() ? 'disabled' : ''}>Continuar →</button>
+    </div>` : `
     <div class="footer-inner">
       <button class="btn btn-ghost" id="btnBack">← Atrás</button>
     </div>`;
@@ -321,11 +357,32 @@ function renderStep2() {
     el.addEventListener('click', async () => {
       state.detalle = el.dataset.val;
       state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
+
+      if (q.tieneTexto) {
+        // Hay un campo de texto en la misma pantalla: no auto-avanza.
+        renderStep2();
+        return;
+      }
+
       state.step = 3;
       render();
       await loadCards();
     });
   });
+
+  if (q.tieneTexto) {
+    document.getElementById('textoIdea').addEventListener('input', e => {
+      state.textoLibre = e.target.value;
+      document.getElementById('btnNext').disabled = !puedeAvanzar();
+    });
+    document.getElementById('btnNext').addEventListener('click', async () => {
+      if (!puedeAvanzar()) return;
+      state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
+      state.step = 3;
+      render();
+      await loadCards();
+    });
+  }
 
   document.getElementById('btnBack').addEventListener('click', () => { state.step = 1; render(); });
 }

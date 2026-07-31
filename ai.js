@@ -91,7 +91,6 @@ async function generateCards(state) {
   const SITUACION_LABELS = {
     sin_asignar: 'No tengo nada asignado',
     no_se_cual: 'Tengo cosas, pero no sé cuál agarrar',
-    esperando: 'Estoy esperando a alguien',
     idea_suelta: 'Tengo una idea suelta',
     aportar_valor: 'Quiero aportar valor, pero no sé desde dónde',
     poca_energia: 'Estoy con poca energía',

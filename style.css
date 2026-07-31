@@ -774,6 +774,27 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   background-color: var(--accent);
 }
 
+/* Opciones con mini-descripción (label + texto de apoyo) */
+.option-card.has-desc {
+  align-items: flex-start;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.option-card.has-desc::before {
+  margin-top: 2px;
+}
+.option-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.option-card-desc {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
 /* Breadcrumb */
 .breadcrumb {
   display: flex;
