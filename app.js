@@ -25,6 +25,14 @@ const BADGE_CLASS = {
   'Estratégica':        'estrategica'
 };
 
+// Tamaños de esfuerzo (reemplazan el tiempo exacto). XL implica épica con mini-tareas.
+const SIZE_INFO = {
+  S:  { hint: '60-90 min' },
+  M:  { hint: 'Medio día' },
+  L:  { hint: '1 día' },
+  XL: { hint: 'Épica — varios días' }
+};
+
 const MICRO_ICON = {
   chica:       `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg>`,
   estrategica: `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,11 5,6 8,8 13,2"/><polyline points="10,2 13,2 13,5"/></svg>`,
@@ -293,19 +301,32 @@ function renderStep3() {
           </div>
         </div>`;
     }
+    const tamano = card.tamano || 'S';
+    const sizeHint = SIZE_INFO[tamano]?.hint || '';
+    const esEpica = tamano === 'XL' && Array.isArray(card.miniTareas) && card.miniTareas.length > 0;
+
+    const pasoHtml = esEpica ? `
+        <div class="card-primer-paso-box card-epica-box">
+          <div class="card-primer-paso-label">🗂 Épica — mini-tareas para arrancar</div>
+          <ol class="card-minitareas-list">
+            ${card.miniTareas.map(t => `<li>${esc(t)}</li>`).join('')}
+          </ol>
+        </div>` : `
+        <div class="card-primer-paso-box">
+          <div class="card-primer-paso-label">Primer paso concreto</div>
+          <div class="card-primer-paso-text">${esc(card.primerPaso)}</div>
+        </div>`;
+
     return `
       <div class="action-card" data-index="${i}">
         <div class="card-header-row">
           <span class="card-badge card-badge-${badge}">${esc(card.tipo)}</span>
-          <span class="card-time">${esc(card.tiempo)}</span>
+          <span class="card-size card-size-${tamano.toLowerCase()}" title="${esc(sizeHint)}">${esc(tamano)}</span>
         </div>
         <div class="card-title">${esc(card.titulo)}</div>
         <div class="card-bloqueo">Resuelve: ${esc(card.bloqueo)}</div>
         <div class="card-porque">"${esc(card.porque)}"</div>
-        <div class="card-primer-paso-box">
-          <div class="card-primer-paso-label">Primer paso concreto</div>
-          <div class="card-primer-paso-text">${esc(card.primerPaso)}</div>
-        </div>
+        ${pasoHtml}
         <div class="card-entregable">
           <span class="card-entregable-label">Entregable:</span> ${esc(card.outputEsperado)}
         </div>
@@ -462,9 +483,9 @@ async function loadCards() {
       diagnostico: 'No pudimos conectar con la IA. Verificá tu conexión e intentá de nuevo.',
       bloqueo: 'desconocido',
       cards: [
-        { titulo: 'Error de conexión', tipo: 'Acción rápida',       bloqueo: '-', porque: 'Revisá la conexión', tiempo: '-', primerPaso: 'Recargá la página e intentá de nuevo', outputEsperado: '-' },
-        { titulo: 'Error de conexión', tipo: 'Útil para el equipo', bloqueo: '-', porque: '-',                  tiempo: '-', primerPaso: '-',                                     outputEsperado: '-' },
-        { titulo: 'Error de conexión', tipo: 'Estratégica',         bloqueo: '-', porque: '-',                  tiempo: '-', primerPaso: '-',                                     outputEsperado: '-' }
+        { titulo: 'Error de conexión', tipo: 'Acción rápida',       bloqueo: '-', porque: 'Revisá la conexión', tamano: 'S', miniTareas: [], primerPaso: 'Recargá la página e intentá de nuevo', outputEsperado: '-' },
+        { titulo: 'Error de conexión', tipo: 'Útil para el equipo', bloqueo: '-', porque: '-',                  tamano: 'S', miniTareas: [], primerPaso: '-',                                     outputEsperado: '-' },
+        { titulo: 'Error de conexión', tipo: 'Estratégica',         bloqueo: '-', porque: '-',                  tamano: 'S', miniTareas: [], primerPaso: '-',                                     outputEsperado: '-' }
       ]
     };
   }
