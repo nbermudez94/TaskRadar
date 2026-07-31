@@ -774,6 +774,27 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   background-color: var(--accent);
 }
 
+/* Opciones con mini-descripción (label + texto de apoyo) */
+.option-card.has-desc {
+  align-items: flex-start;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.option-card.has-desc::before {
+  margin-top: 2px;
+}
+.option-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.option-card-desc {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
 /* Breadcrumb */
 .breadcrumb {
   display: flex;
@@ -940,11 +961,23 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   margin-bottom: 10px;
 }
 
-.card-time {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-weight: 600;
+.card-size {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 20px;
+  letter-spacing: 0.3px;
+  cursor: default;
 }
+
+.card-size-s  { background: rgba(21, 128, 61, 0.10);   color: #15803D; }
+.card-size-m  { background: rgba(79, 70, 229, 0.10);   color: #4338CA; }
+.card-size-l  { background: rgba(217, 119, 6, 0.12);   color: #B45309; }
+.card-size-xl { background: rgba(147, 51, 234, 0.10);  color: #7E22CE; }
 
 .card-bloqueo {
   font-size: 11px;
@@ -998,6 +1031,26 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   line-height: 1.5;
 }
 
+.card-epica-box {
+  border-left-color: #7E22CE;
+  background: rgba(147, 51, 234, 0.07);
+}
+
+.card-minitareas-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-minitareas-list li {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+}
+
 /* Micro acciones por card */
 .card-micro-actions {
   display: flex;
@@ -1028,6 +1081,63 @@ textarea::placeholder { color: var(--text-dim); font-style: italic; }
   border-color: var(--border-strong);
   color: var(--text);
   background: var(--surface2);
+}
+
+.card-micro-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.card-micro-btn:disabled:hover {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* ─── Modal de contexto libre para "Otra" ────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 28, 46, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  animation: fadeIn 0.15s ease;
+}
+
+.modal-box {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  width: 100%;
+  max-width: 420px;
+  margin: 20px;
+}
+
+.modal-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.modal-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.modal-box textarea {
+  width: 100%;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
 }
 
 .micro-icon {

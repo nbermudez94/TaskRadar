@@ -73,7 +73,13 @@ Tono: práctico, humano, un poco liviano. Español rioplatense.
 No des consejos genéricos. No pidas proyecto primero.
 Siempre generá acciones concretas y accionables.
 Si te dan CONTEXTO DEL PROYECTO, anclá cada acción a ese producto, usuario y problemas concretos; que se note que conocés el proyecto.
-REGLA ESTRICTA para las 3 acciones (Acción rápida ~20-45 min, Útil para el equipo ~45-90 min, Estratégica ~más de 90 min o varias sesiones — nunca le pongas "15 min" a algo Estratégico): el campo "outputEsperado" tiene que ser un entregable concreto que ya quedó hecho (un mensaje enviado, un comentario dejado, un borrador escrito, una definición anotada, una pregunta mandada) — NUNCA puede ser "una lista de tareas", "un resumen/plan de priorización" ni nada que describa solo mirar/ordenar/revisar/explorar. Antes de responder, revisá cada una de las 3: si el "outputEsperado" empieza con "una lista de", "un resumen de", "un plan de" o similar, o si el "primerPaso" es "abrir el board y ordenar/revisar/explorar...", DESCARTALA y generá otra acción distinta que sí termine en algo hecho.
+REGLA DE TAMAÑOS: cada acción lleva un "tamano" en vez de un tiempo exacto: S, M, L o XL. NUNCA generes algo de menos de 60 minutos — no existen acciones de 15 o 30 minutos, ese piso quedó chico y no aporta.
+- S = 60-90 minutos. Es el tamaño MÁS CHICO posible, no hay nada más pequeño que esto.
+- M = medio día (2-4 horas).
+- L = un día completo de trabajo enfocado.
+- XL = más de un día. Cuando una acción da XL, NO la presentes como una sola tarea gigante: convertila en una ÉPICA. En ese caso, además de "primerPaso" (que debe describir el arranque general), completá el array "miniTareas" con 3 a 5 mini-tareas concretas y secuenciales (cada una del tamaño de una S o M) que en conjunto completan la épica. Para S, M y L, "miniTareas" va como array vacío [].
+
+REGLA DE ENTREGABLE: el campo "outputEsperado" tiene que ser un entregable concreto que ya quedó hecho (un mensaje enviado, un comentario dejado, un borrador escrito, una definición anotada, una pregunta mandada) — NUNCA puede ser "una lista de tareas", "un resumen/plan de priorización" ni nada que describa solo mirar/ordenar/revisar/explorar. Antes de responder, revisá cada una de las 3: si el "outputEsperado" empieza con "una lista de", "un resumen de", "un plan de" o similar, o si el "primerPaso" es "abrir el board y ordenar/revisar/explorar...", DESCARTALA y generá otra acción distinta que sí termine en algo hecho.
 Ejemplo de acción MALA (no generar esto, en ningún tipo): título "Priorizar/revisar tareas del board", primerPaso "abrir el board y ordenar/leer las tareas", output "una lista de tareas priorizadas".
 Ejemplo de acción BUENA: título "Mandar un mensaje pidiendo prioridad", primerPaso "escribirle a tu líder preguntando cuál de las 3 tareas del board es más urgente ahora", output "un mensaje enviado y una respuesta esperada para decidir con criterio".
 El equipo tiene una app para generar usuarios sintéticos: https://synthetic.tuggsy.com/ . Si —y solo si— una acción se beneficiaría de entender mejor al usuario (discovery, research, definir o validar una persona), sugerí generar uno ahí e incluí el link tal cual en el primer paso. No lo fuerces en acciones que no lo necesitan.
@@ -85,7 +91,6 @@ async function generateCards(state) {
   const SITUACION_LABELS = {
     sin_asignar: 'No tengo nada asignado',
     no_se_cual: 'Tengo cosas, pero no sé cuál agarrar',
-    esperando: 'Estoy esperando a alguien',
     idea_suelta: 'Tengo una idea suelta',
     aportar_valor: 'Quiero aportar valor, pero no sé desde dónde',
     poca_energia: 'Estoy con poca energía',
@@ -121,8 +126,9 @@ Respondé con este JSON exacto:
       "tipo": "Acción rápida",
       "bloqueo": "qué bloqueo específico resuelve",
       "porque": "por qué esta acción sirve para este caso puntual",
-      "tiempo": "X min",
-      "primerPaso": "acción concreta y específica para arrancar ahora mismo",
+      "tamano": "S, M, L o XL — nunca menos de S",
+      "primerPaso": "acción concreta y específica para arrancar ahora mismo (si tamano es XL, describí el arranque general de la épica)",
+      "miniTareas": ["solo si tamano es XL: 3 a 5 mini-tareas concretas y secuenciales; si no, array vacío []"],
       "outputEsperado": "qué queda al terminar"
     },
     {
@@ -130,8 +136,9 @@ Respondé con este JSON exacto:
       "tipo": "Útil para el equipo",
       "bloqueo": "...",
       "porque": "...",
-      "tiempo": "...",
+      "tamano": "...",
       "primerPaso": "...",
+      "miniTareas": [],
       "outputEsperado": "..."
     },
     {
@@ -139,8 +146,9 @@ Respondé con este JSON exacto:
       "tipo": "Estratégica",
       "bloqueo": "...",
       "porque": "...",
-      "tiempo": "...",
+      "tamano": "...",
       "primerPaso": "...",
+      "miniTareas": [],
       "outputEsperado": "..."
     }
   ]
@@ -162,7 +170,8 @@ Español rioplatense. Sin consejos genéricos. Solo el artefacto, sin explicacio
 - Si son preguntas: preguntas cortas y precisas para destrabar, numeradas
 - Si es nota: estructurada, con secciones si tiene sentido, escaneable
 - Si es sorpresa: elegí el formato más útil para el caso
-Si la acción trata de entender, definir o validar al usuario, mencioná que el equipo puede generar un usuario sintético en https://synthetic.tuggsy.com/ e incluí el link tal cual.`;
+Si la acción trata de entender, definir o validar al usuario, mencioná que el equipo puede generar un usuario sintético en https://synthetic.tuggsy.com/ e incluí el link tal cual.
+Si te dan MINI-TAREAS DE LA ÉPICA, estructurá el output como una checklist con esas mini-tareas como ítems (formato "- [ ] ítem"), sin importar el formato pedido — salvo que pidan mensaje de Slack, en cuyo caso mencionalas como una lista dentro del mensaje.`;
 
 async function generateOutput(card, outputType, state) {
   const OUTPUT_LABELS = {
@@ -176,12 +185,17 @@ async function generateOutput(card, outputType, state) {
   // mantener el request liviano y evitar el rate limit de Groq.
   const contextoProyecto = gemaContext(state);
 
+  const esEpica = card.tamano === 'XL' && Array.isArray(card.miniTareas) && card.miniTareas.length > 0;
+  const miniTareasBlock = esEpica
+    ? `\n\nMINI-TAREAS DE LA ÉPICA:\n${card.miniTareas.map(t => `- ${t}`).join('\n')}`
+    : '';
+
   const prompt = `${contextoProyecto}${contextoProyecto ? '\n\n' : ''}La persona eligió esta acción:
 Título: ${card.titulo}
 Tipo: ${card.tipo}
 Por qué sirve: ${card.porque}
 Primer paso: ${card.primerPaso}
-Output esperado: ${card.outputEsperado}
+Output esperado: ${card.outputEsperado}${miniTareasBlock}
 
 Situación base: ${state.situacion} → ${state.detalle}
 ${state.textoLibre ? `Contexto adicional: ${state.textoLibre}` : ''}
@@ -192,10 +206,10 @@ ${contextoProyecto ? 'Aterrizá el output en el proyecto: usá su producto, usua
   return groqRequest(SYSTEM_OUTPUT, prompt, 700);
 }
 
-async function refineCard(card, instruction, state) {
+async function refineCard(card, instruction, state, contextoLibre) {
   const INSTRUCCIONES = {
-    chica:       `Generá una versión más pequeña y rápida de esta acción, entre 15 y 30 minutos, bajo esfuerzo. Tiene que seguir teniendo un entregable real y concreto (un mensaje, una definición, un borrador puntual), nunca "revisar/ordenar/mirar algo" ni hacer una lista.`,
-    estrategica: `Generá una versión más estratégica y de mayor impacto de esta acción. Puede llevar más tiempo.`,
+    chica:       `Generá una versión más chica de esta acción, tamaño S (60-90 minutos) — no hay nada más chico que eso, nunca bajes de ahí. Tiene que seguir teniendo un entregable real y concreto (un mensaje, una definición, un borrador puntual), nunca "revisar/ordenar/mirar algo" ni hacer una lista.`,
+    estrategica: `Generá una versión más estratégica y de mayor impacto de esta acción. Puede subir de tamaño (L o incluso XL). Si queda XL, convertila en épica: completá "miniTareas" con 3 a 5 mini-tareas concretas y secuenciales.`,
     otra:        `Generá una acción completamente diferente del mismo tipo (${card.tipo}) para el mismo contexto. Si hay tareas del board, anclá a una tarea DISTINTA de las ya usadas. No repitas el título ni el primer paso anterior.`
   };
 
@@ -211,6 +225,13 @@ async function refineCard(card, instruction, state) {
     ? `\n\nEstos caminos YA están en pantalla; NO propongas ninguno igual ni parecido (ni mismo título, ni misma tarea del board, ni mismo primer paso):\n${otrosCaminos}`
     : '';
 
+  // Contexto libre que el usuario escribió en el modal de "Otra" (tercer click).
+  // Se interpreta igual que el texto libre del paso 1: es lo más importante.
+  const tieneContextoLibre = contextoLibre && contextoLibre.trim().length > 2;
+  const bloqueContextoLibre = tieneContextoLibre
+    ? `\n\nLa persona escribió esto sobre qué le gustaría en este nuevo camino:\n"${contextoLibre.trim()}"\n\nEsto es lo más importante. Usá estas palabras exactas para generar una acción específica a lo que pidió, no genérica.`
+    : '';
+
   const prompt = `${contextoProyecto}${contextoProyecto ? '\n\n' : ''}${tieneTexto ? `Situación descrita por la persona: "${state.textoLibre.trim()}"` : `Situación: ${state.situacion} → ${state.detalle}`}
 
 Acción actual a modificar:
@@ -218,7 +239,7 @@ Acción actual a modificar:
 - Tipo: ${card.tipo}
 - Por qué: ${card.porque}
 - Primer paso: ${card.primerPaso}
-${bloqueEvitar}
+${bloqueEvitar}${bloqueContextoLibre}
 
 Instrucción: ${INSTRUCCIONES[instruction]}
 
@@ -228,8 +249,9 @@ Respondé SOLO con este JSON:
   "tipo": "${card.tipo}",
   "bloqueo": "qué bloqueo resuelve",
   "porque": "por qué sirve para este caso",
-  "tiempo": "X min",
-  "primerPaso": "acción concreta para arrancar ahora",
+  "tamano": "S, M, L o XL — nunca menos de S",
+  "primerPaso": "acción concreta para arrancar ahora (si tamano es XL, describí el arranque general de la épica)",
+  "miniTareas": ["solo si tamano es XL: 3 a 5 mini-tareas concretas y secuenciales; si no, array vacío []"],
   "outputEsperado": "qué queda al terminar"
 }`;
 

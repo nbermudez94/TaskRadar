@@ -2,20 +2,36 @@
 const SITUACIONES = [
   { id: 'sin_asignar',   label: 'No tengo nada asignado' },
   { id: 'no_se_cual',    label: 'Tengo cosas, pero no sé cuál agarrar' },
-  { id: 'esperando',     label: 'Estoy esperando a alguien' },
   { id: 'idea_suelta',   label: 'Tengo una idea suelta' },
   { id: 'aportar_valor', label: 'Quiero aportar valor, pero no sé desde dónde' },
   { id: 'poca_energia',  label: 'Estoy con poca energía' },
   { id: 'trabado',       label: 'No sé, estoy trabado' }
 ];
 
+// Cada opción puede ser un string simple, o { label, desc } cuando conviene
+// aclarar a qué se refiere. "tieneTexto: true" agrega un textarea (ligado a
+// state.textoLibre) además de las opciones, y mantiene el botón "Continuar"
+// en vez de auto-avanzar (porque hay un campo de texto en la misma pantalla).
 const SECONDARY = {
-  sin_asignar:   { pregunta: '¿Qué tipo de cosa te serviría hacer?', opciones: ['Algo rápido', 'Algo útil para el equipo', 'Algo para mejorar calidad', 'Algo exploratorio', 'Algo estratégico', 'Sorprendeme'] },
+  sin_asignar:   { pregunta: '¿Qué tipo de cosa te serviría hacer?', opciones: ['Algo útil para el equipo', 'Algo para mejorar calidad', 'Algo exploratorio', 'Algo estratégico', 'Sorprendeme'] },
   no_se_cual:    { pregunta: '¿Qué te cuesta decidir?', opciones: ['No sé qué tiene más impacto', 'No sé qué es más urgente', 'No sé qué depende de otros', 'Todo parece medio chico', 'Todo parece demasiado grande', 'No tengo criterio claro'] },
-  esperando:     { pregunta: '¿Qué estás esperando?', opciones: ['Una decisión', 'Feedback', 'Información', 'Validación técnica', 'Respuesta del cliente/equipo', 'No estoy seguro'] },
-  idea_suelta:   { pregunta: '¿Qué forma tiene esa idea?', opciones: ['Es un problema que vi', 'Es una mejora posible', 'Es una duda', 'Es algo que se repite', 'Es una oportunidad', 'No sé cómo clasificarla'] },
-  aportar_valor: { pregunta: '¿Qué tipo de valor querés generar?', opciones: ['Claridad', 'Evidencia', 'Calidad', 'Velocidad', 'Alineación', 'Aprendizaje'] },
-  poca_energia:  { pregunta: '¿Qué nivel de esfuerzo te da?', opciones: ['15 minutos', '30 minutos', 'Algo mecánico', 'Algo liviano pero útil', 'Algo sin mucha decisión', 'Solo ordenar algo'] },
+  idea_suelta:   {
+    pregunta: '¿Qué forma tiene esa idea?',
+    opciones: ['Es un problema que vi', 'Es una mejora posible', 'Es una duda', 'Es algo que se repite', 'Es una oportunidad', 'No sé cómo clasificarla'],
+    tieneTexto: true
+  },
+  aportar_valor: {
+    pregunta: '¿Qué tipo de valor querés generar?',
+    opciones: [
+      { label: 'Claridad',    desc: 'Ayudás a que algo confuso se entienda mejor' },
+      { label: 'Evidencia',   desc: 'Sumás datos o pruebas que respaldan una decisión' },
+      { label: 'Calidad',     desc: 'Mejorás qué tan bien está hecho algo' },
+      { label: 'Velocidad',   desc: 'Ayudás a que algo se resuelva o entregue más rápido' },
+      { label: 'Alineación',  desc: 'Ayudás a que el equipo esté de acuerdo en algo' },
+      { label: 'Aprendizaje', desc: 'Generás conocimiento nuevo para el equipo' }
+    ]
+  },
+  poca_energia:  { pregunta: '¿Qué nivel de esfuerzo te da?', opciones: ['Tamaño S (60-90 min)', 'Tamaño M (medio día)', 'Algo mecánico', 'Algo liviano pero útil', 'Algo sin mucha decisión', 'Solo ordenar algo'] },
   trabado:       { pregunta: '¿Qué frase se parece más a lo que te pasa?', opciones: ['No sé por dónde empezar', 'No sé qué importa', 'Estoy esperando algo', 'Tengo muchas cosas mezcladas', 'Tengo una idea pero no sé qué hacer con ella', 'No tengo energía', 'Ninguna, sorprendeme'] }
 };
 
@@ -23,6 +39,14 @@ const BADGE_CLASS = {
   'Acción rápida':      'rapida',
   'Útil para el equipo':'equipo',
   'Estratégica':        'estrategica'
+};
+
+// Tamaños de esfuerzo (reemplazan el tiempo exacto). XL implica épica con mini-tareas.
+const SIZE_INFO = {
+  S:  { hint: '60-90 min' },
+  M:  { hint: 'Medio día' },
+  L:  { hint: '1 día' },
+  XL: { hint: 'Épica — varios días' }
 };
 
 const MICRO_ICON = {
@@ -55,14 +79,21 @@ function freshState() {
     aiResult: null,
     cardSeleccionada: null,
     outputFinal: null,
-    loadingCards: new Set()
+    loadingCards: new Set(),
+    // Cuántas veces se tocó "Otra" por posición de card (0, 1, 2). Al llegar a
+    // 3 se abre el modal de contexto libre en vez de regenerar directo, y se
+    // resetea para volver a empezar el ciclo (2 directas + 1 con modal).
+    otraCount: {},
+    // { index } cuando el modal de "Otra" está abierto; null si está cerrado.
+    otraModal: null
   };
 }
 
 // ─── DOM refs ────────────────────────────────────────────
-const $main    = document.getElementById('main');
-const $footer  = document.getElementById('footer');
-const $sidebar = document.getElementById('sidebar');
+const $main      = document.getElementById('main');
+const $footer    = document.getElementById('footer');
+const $sidebar   = document.getElementById('sidebar');
+const $modalRoot = document.getElementById('modalRoot');
 
 // ─── Helpers ─────────────────────────────────────────────
 function esc(str) {
@@ -160,6 +191,55 @@ function render() {
     case 3: renderStep3(); break; // Los caminos
     case 4: renderStep4(); break; // Tu acción
   }
+  renderOtraModal();
+}
+
+// ─── Modal de contexto libre para "Otra" ─────────────────
+function renderOtraModal() {
+  if (!state.otraModal) { $modalRoot.innerHTML = ''; return; }
+
+  $modalRoot.innerHTML = `
+    <div class="modal-overlay" id="otraModalOverlay">
+      <div class="modal-box">
+        <div class="modal-title">Contame qué buscás</div>
+        <div class="modal-subtitle">Ya generamos un par de variantes. Decime en una frase qué te gustaría que tenga este camino y genero uno a partir de eso.</div>
+        <textarea id="otraModalInput" placeholder="Ej: algo que involucre hablar con usuarios reales" rows="3"></textarea>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="otraModalCancelar">Cancelar</button>
+          <button class="btn btn-primary" id="otraModalGenerar">Generar camino</button>
+        </div>
+      </div>
+    </div>`;
+
+  const $overlay   = document.getElementById('otraModalOverlay');
+  const $input     = document.getElementById('otraModalInput');
+  const $cancelar  = document.getElementById('otraModalCancelar');
+  const $generar   = document.getElementById('otraModalGenerar');
+
+  $input.focus();
+
+  const cerrar = () => { state.otraModal = null; renderOtraModal(); };
+
+  $overlay.addEventListener('click', e => { if (e.target === $overlay) cerrar(); });
+  $cancelar.addEventListener('click', cerrar);
+
+  $generar.addEventListener('click', async () => {
+    const { index } = state.otraModal;
+    const texto = $input.value.trim();
+    state.otraModal = null;
+    state.loadingCards.add(index);
+    renderStep3();
+    renderOtraModal();
+    try {
+      const cards = state.aiResult.cards;
+      const newCard = await refineCard(cards[index], 'otra', state, texto);
+      state.aiResult.cards[index] = newCard;
+    } catch {
+      // se mantiene la card original si falla
+    }
+    state.loadingCards.delete(index);
+    renderStep3();
+  });
 }
 
 // ─── Paso 1: ¿Qué te está pasando? ──────────────────────
@@ -237,18 +317,38 @@ function renderStep2() {
   const q = SECONDARY[state.situacion];
   if (!q) { state.step = 1; render(); return; }
 
+  const getLabel = op => typeof op === 'string' ? op : op.label;
+  const getDesc  = op => typeof op === 'string' ? null : op.desc;
+
   $main.innerHTML = `
     <div class="step-header">
       <div class="step-title">${esc(q.pregunta)}</div>
     </div>
     <div class="option-list">
-      ${q.opciones.map(op => `
-        <div class="option-card ${state.detalle === op ? 'selected' : ''}" data-val="${esc(op)}">
-          ${esc(op)}
-        </div>`).join('')}
-    </div>`;
+      ${q.opciones.map(op => {
+        const label = getLabel(op);
+        const desc = getDesc(op);
+        return `
+        <div class="option-card ${desc ? 'has-desc' : ''} ${state.detalle === label ? 'selected' : ''}" data-val="${esc(label)}">
+          <div class="option-card-text">
+            <span>${esc(label)}</span>
+            ${desc ? `<span class="option-card-desc">${esc(desc)}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${q.tieneTexto ? `
+    <div style="margin-top:20px">
+      <textarea id="textoIdea" placeholder="Contame la idea con tus palabras, si querés." rows="3">${esc(state.textoLibre)}</textarea>
+    </div>` : ''}`;
 
-  $footer.innerHTML = `
+  const puedeAvanzar = () => !!state.detalle || state.textoLibre.trim().length > 2;
+
+  $footer.innerHTML = q.tieneTexto ? `
+    <div class="footer-inner">
+      <button class="btn btn-ghost" id="btnBack">← Atrás</button>
+      <button class="btn btn-primary" id="btnNext" ${!puedeAvanzar() ? 'disabled' : ''}>Continuar →</button>
+    </div>` : `
     <div class="footer-inner">
       <button class="btn btn-ghost" id="btnBack">← Atrás</button>
     </div>`;
@@ -257,11 +357,32 @@ function renderStep2() {
     el.addEventListener('click', async () => {
       state.detalle = el.dataset.val;
       state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
+
+      if (q.tieneTexto) {
+        // Hay un campo de texto en la misma pantalla: no auto-avanza.
+        renderStep2();
+        return;
+      }
+
       state.step = 3;
       render();
       await loadCards();
     });
   });
+
+  if (q.tieneTexto) {
+    document.getElementById('textoIdea').addEventListener('input', e => {
+      state.textoLibre = e.target.value;
+      document.getElementById('btnNext').disabled = !puedeAvanzar();
+    });
+    document.getElementById('btnNext').addEventListener('click', async () => {
+      if (!puedeAvanzar()) return;
+      state.aiResult = null; state.cardSeleccionada = null; state.outputFinal = null;
+      state.step = 3;
+      render();
+      await loadCards();
+    });
+  }
 
   document.getElementById('btnBack').addEventListener('click', () => { state.step = 1; render(); });
 }
@@ -293,27 +414,40 @@ function renderStep3() {
           </div>
         </div>`;
     }
+    const tamano = card.tamano || 'S';
+    const sizeHint = SIZE_INFO[tamano]?.hint || '';
+    const esEpica = tamano === 'XL' && Array.isArray(card.miniTareas) && card.miniTareas.length > 0;
+
+    const pasoHtml = esEpica ? `
+        <div class="card-primer-paso-box card-epica-box">
+          <div class="card-primer-paso-label">🗂 Épica — mini-tareas para arrancar</div>
+          <ol class="card-minitareas-list">
+            ${card.miniTareas.map(t => `<li>${esc(t)}</li>`).join('')}
+          </ol>
+        </div>` : `
+        <div class="card-primer-paso-box">
+          <div class="card-primer-paso-label">Primer paso concreto</div>
+          <div class="card-primer-paso-text">${esc(card.primerPaso)}</div>
+        </div>`;
+
     return `
       <div class="action-card" data-index="${i}">
         <div class="card-header-row">
           <span class="card-badge card-badge-${badge}">${esc(card.tipo)}</span>
-          <span class="card-time">${esc(card.tiempo)}</span>
+          <span class="card-size card-size-${tamano.toLowerCase()}" title="${esc(sizeHint)}">${esc(tamano)}</span>
         </div>
         <div class="card-title">${esc(card.titulo)}</div>
         <div class="card-bloqueo">Resuelve: ${esc(card.bloqueo)}</div>
         <div class="card-porque">"${esc(card.porque)}"</div>
-        <div class="card-primer-paso-box">
-          <div class="card-primer-paso-label">Primer paso concreto</div>
-          <div class="card-primer-paso-text">${esc(card.primerPaso)}</div>
-        </div>
+        ${pasoHtml}
         <div class="card-entregable">
           <span class="card-entregable-label">Entregable:</span> ${esc(card.outputEsperado)}
         </div>
         <div class="card-micro-actions">
-          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="chica">
+          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="chica" ${tamano === 'S' ? 'disabled title="Ya es lo más chico posible"' : ''}>
             <span class="micro-icon">${MICRO_ICON.chica}</span> Más chica
           </button>
-          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="estrategica">
+          <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="estrategica" ${esEpica ? 'disabled title="Ya es una épica (XL)"' : ''}>
             <span class="micro-icon">${MICRO_ICON.estrategica}</span> Estratégica
           </button>
           <button class="card-micro-btn btn-refine" data-index="${i}" data-tipo="otra">
@@ -351,6 +485,17 @@ function renderStep3() {
     btn.addEventListener('click', async () => {
       const i = parseInt(btn.dataset.index);
       const tipo = btn.dataset.tipo;
+
+      if (tipo === 'otra') {
+        state.otraCount[i] = (state.otraCount[i] || 0) + 1;
+        if (state.otraCount[i] >= 3) {
+          state.otraCount[i] = 0; // se resetea: los próximos 2 clicks vuelven a ser directos
+          state.otraModal = { index: i };
+          renderOtraModal();
+          return;
+        }
+      }
+
       state.loadingCards.add(i);
       document.getElementById('cardsGrid').innerHTML = cards.map((c, idx) => buildCardHtml(c, idx)).join('');
       try {
@@ -443,6 +588,10 @@ function renderStep4() {
 
 // ─── Loaders IA ──────────────────────────────────────────
 async function loadCards() {
+  // Set nuevo de 3 caminos: reiniciamos el ciclo de clicks de "Otra".
+  state.otraCount = {};
+  state.otraModal = null;
+
   // Si hay proyecto con board, traemos sus tareas reales antes de generar.
   // Si Notion falla, seguimos solo con la gema (fallback silencioso).
   const gemas = typeof GEMAS !== 'undefined' ? GEMAS : {};
@@ -462,9 +611,9 @@ async function loadCards() {
       diagnostico: 'No pudimos conectar con la IA. Verificá tu conexión e intentá de nuevo.',
       bloqueo: 'desconocido',
       cards: [
-        { titulo: 'Error de conexión', tipo: 'Acción rápida',       bloqueo: '-', porque: 'Revisá la conexión', tiempo: '-', primerPaso: 'Recargá la página e intentá de nuevo', outputEsperado: '-' },
-        { titulo: 'Error de conexión', tipo: 'Útil para el equipo', bloqueo: '-', porque: '-',                  tiempo: '-', primerPaso: '-',                                     outputEsperado: '-' },
-        { titulo: 'Error de conexión', tipo: 'Estratégica',         bloqueo: '-', porque: '-',                  tiempo: '-', primerPaso: '-',                                     outputEsperado: '-' }
+        { titulo: 'Error de conexión', tipo: 'Acción rápida',       bloqueo: '-', porque: 'Revisá la conexión', tamano: 'S', miniTareas: [], primerPaso: 'Recargá la página e intentá de nuevo', outputEsperado: '-' },
+        { titulo: 'Error de conexión', tipo: 'Útil para el equipo', bloqueo: '-', porque: '-',                  tamano: 'S', miniTareas: [], primerPaso: '-',                                     outputEsperado: '-' },
+        { titulo: 'Error de conexión', tipo: 'Estratégica',         bloqueo: '-', porque: '-',                  tamano: 'S', miniTareas: [], primerPaso: '-',                                     outputEsperado: '-' }
       ]
     };
   }
